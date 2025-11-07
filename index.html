@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Heal the Heat | 기후변화 시대의 건강</title>
+  <meta name="description" content="폭염 시대를 위한 스마트 열질환 예방 웹 — 실시간 기온, 자가진단, 응급처치 안내, 보건소 안내" />
+  <style>
+    /* ---------- 기본 스타일 ---------- */
+    :root{
+      --accent1:#FF7E5F;
+      --accent2:#FEB47B;
+      --bg1: #FFF6E5;
+      --card:#FFFFFF;
+      --danger:#E74C3C;
+      --muted:#666;
+      --shadow: 0 6px 20px rgba(0,0,0,0.08);
+      --radius:12px;
+      --max-width:1100px;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0;
+      font-family: -apple-system, BlinkMacSystemFont, "Noto Sans KR", "Apple SD Gothic Neo", "Segoe UI", Roboto, "Helvetica Neue", Arial;
+      background: linear-gradient(180deg,var(--bg1), #FFF2D9);
+      color:#222;
+      -webkit-font-smoothing:antialiased;
+      -moz-osx-font-smoothing:grayscale;
+      padding-bottom:60px;
+    }
+
+    .container{
+      max-width:var(--max-width);
+      margin:24px auto;
+      padding:0 18px;
+    }
+
+    header{
+      background: linear-gradient(90deg,var(--accent1), var(--accent2));
+      color:white;
+      border-radius:16px;
+      padding:28px;
+      box-shadow:var(--shadow);
+      text-align:left;
+      display:flex;
+      gap:18px;
+      align-items:center;
+    }
+    header .logo{
+      width:84px;height:84px;border-radius:12px;background:rgba(255,255,255,0.12);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:24px;
+    }
+    header h1{margin:0;font-size:1.6rem}
+    header p{margin:6px 0 0;color:rgba(255,255,255,0.95)}
+
+    main{margin-top:22px; display:grid; grid-template-columns: 1fr 360px; gap:18px;}
+    @media(max-width:980px){ main{grid-template-columns:1fr} }
+
+    /* 카드 공통 */
+    section.card{
+      background:var(--card);
+      border-radius:var(--radius);
+      padding:18px;
+      box-shadow:var(--shadow);
+    }
+    h2{color:var(--accent1); margin:0 0 10px;font-size:1.1rem}
+    p.lead{color:var(--muted); margin:0 0 12px}
+
+    /* --- 좌측 컬럼 항목들 --- */
+    .intro{display:flex;gap:14px;align-items:flex-start}
+    .intro .cover{flex:1}
+    .intro .cover h3{margin:0 0 8px}
+    .cta-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+
+    button.cta{
+      background:var(--accent1);
+      color:white;border:0;padding:10px 14px;border-radius:10px;cursor:pointer;font-weight:600;
+      box-shadow: 0 6px 14px rgba(255,126,95,0.18);
+    }
+    button.secondary{
+      background:transparent;border:1px solid #FFD2BC;padding:10px 14px;border-radius:10px;color:var(--accent1);cursor:pointer;
+    }
+
+    /* Weather */
+    .weather{
+      display:flex;align-items:center;gap:12px;
+    }
+    .weather .temp{font-size:2.2rem;font-weight:700}
+
+    /* Self-check form */
+    .form-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:8px}
+    @media(max-width:520px){ .form-grid{grid-template-columns:1fr} }
+    label{display:block;font-size:0.85rem;margin-bottom:6px;color:#444}
+    input[type="number"], select{
+      width:100%;padding:8px;border-radius:8px;border:1px solid #E6E6E6;font-size:1rem;
+    }
+
+    .gauge-wrap{margin-top:14px;display:flex;align-items:center;gap:12px}
+    /* 간단한 원형 게이지 (SVG 사용) */
+    .gauge{width:120px;height:120px;flex:0 0 120px;display:flex;align-items:center;justify-content:center;position:relative}
+    .gauge .label{position:absolute;text-align:center;font-weight:700}
+    .risk-text{font-weight:700;color:var(--danger)}
+
+    /* Emergency cards */
+    .guide-card{border-radius:10px;padding:12px;margin:8px 0;background:linear-gradient(180deg,#FFF7EF,#FFF1E6);border:1px solid #FFD9C5}
+    .guide-card h4{margin:0 0 6px}
+
+    /* Right column */
+    .side{position:sticky; top:24px;}
+    .map-preview{height:220px;border-radius:10px;background:linear-gradient(180deg,#F6F6F6,#FFFFFF);display:flex;align-items:center;justify-content:center;color:#999;font-size:0.95rem}
+    .stats{display:flex;gap:8px;flex-direction:column;margin-top:12px}
+    .stat{background:#FFF6F0;border-radius:8px;padding:10px;color:#444}
+
+    footer{max-width:var(--max-width);margin:28px auto 40px;padding:14px 18px;color:#333;text-align:center;font-size:0.95rem}
+    small.muted{color:var(--muted);display:block;margin-top:6px}
+
+    /* 시각적 보조 */
+    .muted{color:var(--muted);font-size:0.95rem}
+    .chip{display:inline-block;background:#FFF8F2;border:1px solid #FFE6D9;padding:6px 10px;border-radius:999px;font-weight:600;color:#A24A2A;margin-right:6px}
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <header role="banner" aria-label="사이트 헤더">
+      <div class="logo" aria-hidden="true">HH</div>
+      <div>
+        <h1>Heal the Heat</h1>
+        <p>기후변화 시대의 건강을 지키는 스마트 열질환 예방 웹</p>
+      </div>
+    </header>
+
+    <main>
+      <!-- 좌측 주요 영역 -->
+      <div>
+        <!-- 소개 및 핵심 버튼 -->
+        <section class="card intro" aria-labelledby="intro-title">
+          <div class="cover">
+            <h2 id="intro-title">프로젝트 소개</h2>
+            <h3>“기후변화로 인한 폭염 — 예방과 응급대응을 한 페이지에”</h3>
+            <p class="lead">실시간 기온과 개인 건강 상태를 결합해 열질환 위험도를 평가하고, 즉시 대처 가능한 응급가이드를 제공합니다.</p>
+
+            <div class="cta-row">
+              <button class="cta" onclick="scrollToSection('self-check')">자가진단 하러 가기</button>
+              <button class="secondary" onclick="scrollToSection('emergency-guide')">응급처치 확인</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- 실시간(선택) 날씨 -->
+        <section class="card" id="weather" aria-labelledby="weather-title">
+          <h2 id="weather-title">오늘의 폭염 지수</h2>
+          <p class="lead">현재 지역의 기온/체감온도를 확인하세요. (실제 연동: OpenWeatherMap API 사용 가능)</p>
+
+          <div class="weather">
+            <div>
+              <div class="temp" id="tempNow">-- ℃</div>
+              <div class="muted" id="weatherDesc">데이터 없음</div>
+            </div>
+            <div style="margin-left:auto;">
+              <button class="cta" id="btnGetWeather">현재 위치로 기온 불러오기</button>
+              <div style="margin-top:8px" class="muted">또는 도시명으로 검색: <input id="cityName" placeholder="Seoul" style="padding:6px;border-radius:8px;border:1px solid #eee;width:120px"> <button onclick="fetchWeatherByCity()" class="secondary">검색</button></div>
+            </div>
+          </div>
+
+          <small class="muted">※ 실제 연동 시 OpenWeatherMap의 'Feels Like'(체감온도)를 사용합니다. (아래 사용법 참고)</small>
+        </section>
+
+        <!-- 자가진단 -->
+        <section class="card" id="self-check" aria-labelledby="selfcheck-title">
+          <h2 id="selfcheck-title">나의 건강 자가진단</h2>
+          <p class="lead">체온·심박수·하루 수분 섭취량·주관적 피로도를 입력하면 오늘의 <strong>열질환 위험도</strong>를 계산하여 시각화합니다.</p>
+
+          <div class="form-grid" role="form" aria-label="자가진단 폼">
+            <div>
+              <label for="inputTemp">체온 (℃)</label>
+              <input type="number" step="0.1" id="inputTemp" placeholder="예: 36.8" />
+            </div>
+            <div>
+              <label for="inputHR">심박수 (bpm)</label>
+              <input type="number" id="inputHR" placeholder="예: 78" />
+            </div>
+            <div>
+              <label for="inputWater">오늘 섭취한 물(ml)</label>
+              <input type="number" id="inputWater" placeholder="예: 1200" />
+            </div>
+            <div>
+              <label for="inputFatigue">피로도(0:최상 ~ 10:매우심함)</label>
+              <input type="number" id="inputFatigue" min="0" max="10" step="1" placeholder="예: 3" />
+            </div>
+          </div>
+
+          <div style="margin-top:12px;display:flex;gap:10px;align-items:center;">
+            <button class="cta" onclick="computeRisk()">위험도 계산</button>
+            <button class="secondary" onclick="resetForm()">초기화</button>
+            <div class="muted" style="margin-left:auto">추천: 체온은 실제 온도계를 사용하세요.</div>
+          </div>
+
+          <div class="gauge-wrap" aria-live="polite" style="margin-top:12px;">
+            <div class="gauge" aria-hidden="true">
+              <!-- SVG 원형 게이지: stroke-dashoffset 변경으로 조절 -->
+              <svg id="gaugeSvg" width="120" height="120" viewBox="0 0 120 120">
+                <defs>
+                  <linearGradient id="grad" x1="0" x2="1">
+                    <stop offset="0%" stop-color="#FFB27A"/>
+                    <stop offset="100%" stop-color="#FF7E5F"/>
+                  </linearGradient>
+                </defs>
+                <circle cx="60" cy="60" r="48" stroke="#F0E6DB" stroke-width="14" fill="none"></circle>
+                <circle id="gaugeArc" cx="60" cy="60" r="48" stroke="url(#grad)" stroke-width="14" stroke-linecap="round" fill="none"
+                  transform="rotate(-90 60 60)" stroke-dasharray="301.44" stroke-dashoffset="301.44"></circle>
+              </svg>
+              <div class="label">
+                <div id="gaugeValue" style="font-size:1.05rem">-</div>
+                <div style="font-size:0.8rem;color:var(--muted)">위험도</div>
+              </div>
+            </div>
+
+            <div>
+              <div id="riskText" class="risk-text">계산해 주세요</div>
+              <div id="recommend" class="muted" style="margin-top:6px">권장 조치가 이곳에 표시됩니다.</div>
+            </div>
+          </div>
+
+          <small class="muted" style="display:block;margin-top:10px">※ 이 도구는 보건의료 전문가의 진단을 대체하지 않습니다. 응급 상황 시 119에 연락하세요.</small>
+        </section>
+
+        <!-- 응급처치 가이드 -->
+        <section class="card" id="emergency-guide" aria-labelledby="guide-title">
+          <h2 id="guide-title">응급처치 가이드</h2>
+
+          <div class="guide-card" role="article" aria-label="열사병 안내">
+            <h4>열사병</h4>
+            <p>증상: 고열(체온 ≥ 40℃), 의식저하, 경련, 피부가 뜨겁고 건조함.</p>
+            <p><strong>대처:</strong> 119 신고 → 환자를 즉시 시원한 장소로 이동, 옷을 느슨하게 하고 체온을 낮추기(찬물·냉찜질), 기도 확보. 응급의료기관 이송 필요.</p>
+          </div>
+
+          <div class="guide-card" role="article" aria-label="열탈진 안내">
+            <h4>열탈진</h4>
+            <p>증상: 어지러움, 식은땀, 출혈 없음, 약한 맥박.</p>
+            <p><strong>대처:</strong> 시원한 장소로 이동 → 다리를 올려 안정, 물과 전해질 보충(경증 시)</p>
+          </div>
+
+          <div class="guide-card" role="article" aria-label="예방수칙">
+            <h4>예방수칙</h4>
+            <ul>
+              <li>한낮 외출 자제(12~16시)</li>
+              <li>수분 자주 섭취(한 번에 많은 양보다 자주), 염분도 소량 섭취</li>
+              <li>헐렁하고 밝은색 옷 착용, 모자 착용</li>
+              <li>기저질환자·노약자는 더 낮은 온도에서 활동 제한</li>
+            </ul>
+          </div>
+        </section>
+
+        <!-- 성찰 / 프로젝트 설명 (본문 포함) -->
+        <section class="card" aria-labelledby="reflection-title">
+          <h2 id="reflection-title">프로젝트 상세 및 성찰</h2>
+          <p class="muted"><strong>프로젝트명:</strong> Heal the Heat: 기후변화 시대의 건강을 지키는 스마트 헬스케어 웹페이지</p>
+
+          <h4>문제의식</h4>
+          <p>최근 여름철 폭염 일수 증가로 열질환(열사병·열탈진) 발생 증가. 기후 취약계층(노인·만성질환자·야외근로자)의 건강 위험성 심화.</p>
+
+          <h4>핵심 아이디어</h4>
+          <p>실시간 기온과 개인 건강 변수를 결합해 <strong>예방 중심</strong>의 건강관리·응급대응 가이드를 제공. 간호학 관점의 근거 기반 응급처치·교육콘텐츠 포함.</p>
+
+          <h4>구현의 한계</h4>
+          <p>현재 버전은 클라이언트 사이드 평가 도구로 설계됨. 실제 의료데이터 연동(전자건강기록) 또는 진단 보조를 위해선 보안·개인정보 보호·의료기관 협력 필요.</p>
+
+          <h4>성찰</h4>
+          <p>간호학 지식은 환경 문제 해결에서도 핵심적임을 재확인. 디지털 헬스케어 도구가 환자 교육·응급 초기대응에 실질적 기여 가능.</p>
+        </section>
+
+      </div>
+
+      <!-- 우측 사이드바 -->
+      <aside class="side">
+        <section class="card" aria-labelledby="nearby-title">
+          <h2 id="nearby-title">🗺 주변 보건소/병원 찾기</h2>
+          <p class="lead">버튼을 누르면 브라우저 위치 권한을 요청합니다. 위치를 허용하면, 근처 병원 검색 링크를 제공합니다.</p>
+          <div class="map-preview" id="mapPreview">지도 프리뷰</div>
+          <div style="margin-top:10px;display:flex;gap:8px;">
+            <button class="cta" onclick="findNearby()">현재 위치로 찾기</button>
+            <button class="secondary" onclick="openHospitalSearch()">직접 검색</button>
+          </div>
+          <small class="muted">찾기 버튼을 눌러 위치 권한을 허용하세요. (테스트 환경: 대체 텍스트 제공)</small>
+        </section>
+
+        <section class="card stats" aria-labelledby="stats-title">
+          <h2 id="stats-title">메트릭(예시)</h2>
+          <div class="stat"><strong>최근 5년 폭염 일수 증가</strong><div class="muted">+12일 (예시 데이터)</div></div>
+          <div class="stat"><strong>대상자 권장 수분</strong><div class="muted">성인: 2~3L /일 (환경·활동량 따라 조절)</div></div>
+        </section>
+      </aside>
+    </main>
+
+    <footer>
+      © 2025 Heal the Heat Project | 제작: 간호학과 — 제출용 데모 페이지
+      <small class="muted">실제 의료/응급상황에서는 반드시 의료진의 판단을 따르십시오.</small>
+    </footer>
+  </div>
+
+  <script>
+    /* =============================
+       설정/사용자 안내(주석 포함)
+       - OpenWeatherMap 연동(선택): API_KEY 위치에 키를 입력하세요.
+         예) const OWM_KEY = 'YOUR_API_KEY';
+       - 실전 배포 시에는 API 키를 클라이언트에 그대로 두지 말고 서버 프록시를 사용하세요.
+       ============================= */
+
+    // ---------- (선택) OpenWeatherMap 설정 ----------
+    // OpenWeatherMap API 키를 입력하면 실제 기온을 불러옵니다.
+    const OWM_KEY = ''; // <-- 여기에 API 키를 넣어 테스트하세요 (비워두면 '데이터 없음' 상태 유지)
+    const OWM_BASE = 'https://api.openweathermap.org/data/2.5/weather';
+
+    // ---------- 유틸 함수 ----------
+    function $(id){ return document.getElementById(id); }
+    function scrollToSection(id){
+      document.getElementById(id).scrollIntoView({behavior:'smooth',block:'center'});
+    }
+
+    // ---------- 날씨 불러오기(위치 기반) ----------
+    $('btnGetWeather').addEventListener('click', () => {
+      if(!navigator.geolocation){
+        alert('이 브라우저는 위치 정보를 지원하지 않습니다.');
+        return;
+      }
+      navigator.geolocation.getCurrentPosition(async (pos) => {
+        const lat = pos.coords.latitude, lon = pos.coords.longitude;
+        await fetchWeather(lat, lon);
+      }, (err) => {
+        alert('위치 정보를 허용하지 않았습니다. 도시명 검색을 사용하세요.');
+      }, {timeout:10000});
+    });
+
+    async function fetchWeather(lat, lon){
+      if(!OWM_KEY){
+        // API 키 없을 때: 시뮬레이션 데이터 제공
+        $('tempNow').innerText = '34 ℃';
+        $('weatherDesc').innerText = '경고: 고온 (예시 데이터)';
+        return;
+      }
+      try{
+        const res = await fetch(`${OWM_BASE}?lat=${lat}&lon=${lon}&units=metric&lang=kr&appid=${OWM_KEY}`);
+        const data = await res.json();
+        if(data && data.main){
+          const t = Math.round(data.main.temp*10)/10;
+          const feels = Math.round((data.main.feels_like||t)*10)/10;
+          $('tempNow').innerText = `${t} ℃`;
+          $('weatherDesc').innerText = `체감 ${feels} ℃ · ${data.weather?.[0]?.description || ''}`;
+        } else {
+          $('tempNow').innerText = '-- ℃';
+          $('weatherDesc').innerText = '데이터 없음';
+        }
+      } catch(e){
+        console.error(e);
+        $('tempNow').innerText = '-- ℃';
+        $('weatherDesc').innerText = '불러오기 실패';
+      }
+    }
+
+    // 도시명으로 날씨 검색 (간단)
+    async function fetchWeatherByCity(){
+      const city = $('cityName').value.trim();
+      if(!city){ alert('도시명을 입력하세요. 예: Seoul'); return; }
+      if(!OWM_KEY){
+        $('tempNow').innerText = '32 ℃';
+        $('weatherDesc').innerText = `${city} 예시 데이터`;
+        return;
+      }
+      try{
+        const res = await fetch(`${OWM_BASE}?q=${encodeURIComponent(city)}&units=metric&lang=kr&appid=${OWM_KEY}`);
+        const data = await res.json();
+        if(data && data.main){
+          const t = Math.round(data.main.temp*10)/10;
+          const feels = Math.round((data.main.feels_like||t)*10)/10;
+          $('tempNow').innerText = `${t} ℃`;
+          $('weatherDesc').innerText = `체감 ${feels} ℃ · ${data.weather?.[0]?.description || ''}`;
+        } else {
+          $('tempNow').innerText = '-- ℃';
+          $('weatherDesc').innerText = '검색결과 없음';
+        }
+      } catch(e){
+        console.error(e);
+        $('tempNow').innerText = '-- ℃';
+        $('weatherDesc').innerText = '검색 실패';
+      }
+    }
+
+    // ---------- 자가진단 위험도 계산 ----------
+    // 단순 가중치 모델 (데모용). 실제 사용시 의료전문가와 상의해 가중치/임계값을 조정하세요.
+    function computeRisk(){
+      const t = parseFloat($('inputTemp').value);
+      const hr = parseFloat($('inputHR').value);
+      const water = parseFloat($('inputWater').value);
+      const fatigue = parseFloat($('inputFatigue').value);
+
+      // 입력 검증(간단)
+      if(isNaN(t) && isNaN(hr) && isNaN(water) && isNaN(fatigue)){
+        alert('하나 이상 값을 입력하세요. (체온 권장)');
+        return;
+      }
+
+      // 기본 점수(0~100)
+      let score = 0;
+
+      // 체온 가중치 (가장 중요)
+      if(!isNaN(t)){
+        if(t >= 40) score += 60;
+        else if(t >= 39) score += 50;
+        else if(t >= 38) score += 40;
+        else if(t >= 37.5) score += 25;
+        else if(t >= 37) score += 10;
+        else if(t < 35.5) score += 15; // 저체온도 위험
+      } else {
+        score += 5; // 입력 없음 가산점(불확실성)
+      }
+
+      // 심박수: 정상 60-100 기준으로 높을수록 위험
+      if(!isNaN(hr)){
+        if(hr >= 130) score += 25;
+        else if(hr >= 110) score += 18;
+        else if(hr >= 100) score += 10;
+        else if(hr < 50) score += 10; // 매우 낮은 경우
+      } else score += 2;
+
+      // 수분 섭취: 적을수록 위험 (기준: 1500ml 미만 위험)
+      if(!isNaN(water)){
+        if(water < 500) score += 20;
+        else if(water < 1200) score += 12;
+        else if(water < 2000) score += 4;
+      } else score += 3;
+
+      // 피로도: 0~10 -> 비례
+      if(!isNaN(fatigue)){
+        score += (fatigue/10) * 15; // 최대 15점
+      } else score += 2;
+
+      // 날씨(화씨/기온) 보정: 화면의 tempNow에서 읽어 보정 (간단)
+      const tempText = $('tempNow').innerText;
+      const match = tempText.match(/(-?\d+(\.\d+)?)\s?℃/);
+      if(match){
+        const outsideTemp = parseFloat(match[1]);
+        if(outsideTemp >= 36) score += 10;
+        else if(outsideTemp >= 34) score += 6;
+        else if(outsideTemp >= 31) score += 3;
+      }
+
+      // 정규화: 0~100
+      if(score < 0) score = 0;
+      if(score > 100) score = 100;
+      updateGauge(Math.round(score));
+      displayRecommendation(score, t);
+    }
+
+    function updateGauge(score){
+      const gauge = document.getElementById('gaugeArc');
+      const circumference = 2 * Math.PI * 48; // r=48
+      const pct = (score/100);
+      const offset = circumference * (1 - pct);
+      gauge.style.strokeDashoffset = offset;
+      $('gaugeValue').innerText = score + ' / 100';
+      // 색상 변화(간단)
+      if(score >= 75) $('gaugeArc').style.filter = 'hue-rotate(-20deg)'; // 위험 톤
+      else $('gaugeArc').style.filter = 'none';
+    }
+
+    function displayRecommendation(score, tempVal){
+      const text = $('riskText');
+      const rec = $('recommend');
+      if(score >= 85){
+        text.innerText = '위험! 즉시 응급처치 필요';
+        rec.innerText = '즉시 시원한 장소로 이동 → 119 신고 고려 / 응급실 내원';
+      } else if(score >= 60){
+        text.innerText = '주의 — 높은 위험';
+        rec.innerText = '즉시 쉴 것, 수분·전해질 보충, 증상 지속 시 의료기관 방문';
+      } else if(score >= 35){
+        text.innerText = '보통 위험';
+        rec.innerText = '수분 충분히 섭취, 과격한 활동 중단, 증상 체크';
+      } else {
+        text.innerText = '안전(낮음)';
+        rec.innerText = '기본 예방수칙 준수: 규칙적 수분, 햇빛 회피';
+      }
+
+      // 특정 체온 시 알림권고
+      if(!isNaN(tempVal)){
+        if(tempVal >= 39) {
+          rec.innerText = '체온이 매우 높습니다. 즉시 냉각 조치와 의료진 상담이 필요합니다.';
+        }
+      }
+    }
+
+    function resetForm(){
+      $('inputTemp').value=''; $('inputHR').value=''; $('inputWater').value=''; $('inputFatigue').value='';
+      updateGauge(0); $('gaugeValue').innerText='-'; $('riskText').innerText='계산해 주세요'; $('recommend').innerText='권장 조치가 이곳에 표시됩니다.';
+    }
+
+    // 초기 게이지 0
+    updateGauge(0);
+
+    // ---------- 보건소/병원 찾기 (간단 링크 제공) ----------
+    function findNearby(){
+      if(!navigator.geolocation){
+        alert('위치 정보를 지원하지 않습니다. 직접 검색 버튼을 이용하세요.');
+        return;
+      }
+      navigator.geolocation.getCurrentPosition((pos) => {
+        const lat = pos.coords.latitude.toFixed(6);
+        const lon = pos.coords.longitude.toFixed(6);
+        // 간단하게 Google Maps에서 '병원' 검색 결과 페이지 열기
+        const mapsUrl = `https://www.google.com/maps/search/%EB%B3%91%EC%9B%90/@${lat},${lon},14z`;
+        window.open(mapsUrl, '_blank');
+      }, (err) => {
+        alert('위치 허용이 필요합니다. 브라우저 위치 권한을 허용해주세요.');
+      }, {timeout:10000});
+    }
+
+    function openHospitalSearch(){
+      const q = encodeURIComponent('보건소 병원');
+      window.open(`https://www.google.com/maps/search/${q}`, '_blank');
+    }
+
+    // ---------- (선택) 자동 검색 데모: mapPreview 업데이트 ----------
+    // 위치 허용 시 미리보기 텍스트 바꿔줌
+    function demoUpdateMapPreview(text){
+      const el = $('mapPreview');
+      el.innerText = text;
+    }
+    // 데모: 위치 허용하면 텍스트 바꿈
+    // 실제 찾아보기 버튼에서 열린 지도 창을 사용하면 됨.
+
+    // ---------- 접근성 보조: 키보드 포커스 표시 등 (브라우저 기본으로 충분) ----------
+    // 추가 기능(예: CSV 내보내기, 의료진 연동, 로컬스토리지 저장 등)은 필요시 확장 가능.
+
+    // ---------- 배포 안내 팁(콘솔) ----------
+    console.info("Heal the Heat 데모 페이지 로드 완료. OpenWeatherMap 연동을 원하면 OWM_KEY 변수에 API 키를 넣으세요.");
+  </script>
+</body>
+</html>
